@@ -131,6 +131,8 @@ class Equipo(BaseModel):
     mod = ForeignKeyField(Mod, null = True)
     unidades = IntegerField(null = True)
     equipo_asociado = ForeignKeyField('self', null = True)
+    es_arco = BooleanField(default = False)
+    es_ballesta = BooleanField(default = False)
 
     def __str__(self):
         mod_txt = ''

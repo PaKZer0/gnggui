@@ -91,3 +91,27 @@ def run_migrations():
         # si referencio a equipo_asociado, al ser una clave sobre si misma
         # intenta volver a añadir el campo, y de esta manera se añade sin problemas
         migrate( migrator.add_column('equipo', 'equipo_asociado_id', Equipo.unidades))
+
+
+    ## 16/06/26 - Añadir columnas para combate a distancia
+    migration_check_5 = "SELECT COUNT(*) AS CNTREC " \
+                        "FROM pragma_table_info('equipo') " \
+                        "WHERE name='es_arco'"
+
+    migration_applied_5 = run_migration_check(migration_check_5)
+
+    if not migration_applied_5:
+        migrator = SqliteMigrator(db)
+        init_db()
+        migrate( migrator.add_column('equipo', 'es_arco', Equipo.es_arco))
+
+    migration_check_6 = "SELECT COUNT(*) AS CNTREC " \
+                        "FROM pragma_table_info('equipo') " \
+                        "WHERE name='es_ballesta'"
+
+    migration_applied_6 = run_migration_check(migration_check_6)
+
+    if not migration_applied_6:
+        migrator = SqliteMigrator(db)
+        init_db()
+        migrate( migrator.add_column('equipo', 'es_ballesta', Equipo.es_ballesta))

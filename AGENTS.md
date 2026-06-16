@@ -13,12 +13,14 @@ migrator.py          ← DB migrations (runs before GUI)
 core/               ← backend
   models.py           Peewee ORM + SQLite (gng.db)
   core.py             Dice engine (d8 system)
-  controller.py       Business logic (CRUD, rolls, combat)
+  combat.py           Multi-combatant manager (new system)
+  controller.py       Business logic (CRUD, rolls, old+new combat)
 gui/                ← GTK+3 frontend
   abstractgui.py      Singleton base, generic combo/spinner loading
-  gtkgui.py           GTK app (~2250 lines, Glade builder)
+  gtkgui.py           GTK app (~2840 lines, Glade + programmatic UI)
   gngui.glade         Glade UI definition file
 tests/              ← unittest suite (in-memory SQLite)
+  combat.py           CombatManager unit tests (18 tests)
 ```
 
 **Two entry points exist.** The real one is `gtkmain.py`. `main.py` is an abandoned Kivy experiment — do not use or modify it.
@@ -65,6 +67,18 @@ Do not try to `pip install pygobject` — it's provided by the `python3-gi` syst
 - **`init_db(test=False)` has a footgun**: It creates a **local** `db` variable, does `bind()` and `connect()` on it, but the module-level `db = SqliteDatabase('gng.db')` is never updated. The `get_db()` function returns the module-level `db` (which may not be connected or bound). Tests use `Controller(test=True)`, which passes `SqliteDatabase(':memory:')` via `init_db(test=True)`. Prefer `Controller(test=True)` for test databases rather than direct `init_db` calls.
 - **Migrations (`migrator.py`) run before the GUI** in `gtkmain.py`. Migrations use raw `sqlite3` connections (not peewee) for pragma checks and DDL. They are idempotent — column-existence checks prevent re-application.
 - **`playhouse.migrate`** (from peewee) is used for DDL migrations (add/drop columns).
+
+## Combat system
+
+- **Two combat systems coexist**: The old 1v1 system (`Controller.iniciativa()`, `Controller.combate()`) is still used by the Tiradas tab. The new multi-combatant system (`CombatManager` in `core/combat.py`) is used by the Combate tab.
+- **`CombatManager`** is a pure-logic class (no DB access) that coordinates N combatants through initiative, turn order, attacks, and damage. The controller persists HP changes to the DB via `apply_combat_hp()`.
+- **`Combatant`** wraps a player with combat state: initiative roll, HP, ballesta tracking (`ballesta_cargada`, `skip_next_turn`), team, weapons.
+- **Three attack phases**: `WAITING` → `DECLARED` (GM selects target/weapon, shown to players) → `RESOLVED` (dice rolled, damage applied) → next turn.
+- **Ballesta**: Fires every other turn. After firing, `ballesta_cargada=False` and `skip_next_turn=True`. Skipping a turn recharges the ballesta.
+- **Distance attacks**: When `distance=True`, negative results cause no self-damage (arrow misses instead of backfiring).
+- **Equipment fields**: `Equipo` has `es_arco` (ranged) and `es_ballesta` (crossbow, alternate turns) boolean fields, added via migration.
+- The **Combate tab** is built programmatically (not in glade); its widgets are created in `build_combat_tab()` and managed through `refresh_combat_tab()`.
+- The **combat_window** (player-facing) is also rebuilt programmatically in `build_combat_window()` and synced via `refresh_combat_window()`.
 
 ## Controller / testing
 

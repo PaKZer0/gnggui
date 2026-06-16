@@ -7,6 +7,7 @@ from pprint import pprint
 from collections import OrderedDict
 
 from core.controller import Controller
+from core.combat import CombatPhase
 from gui.abstractgui import AbstractGui
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,9 @@ class GnGGladeGui(AbstractGui):
         self.builder = Gtk.Builder()
         current_path = os.path.dirname(__file__)
         self.builder.add_from_file("{}/gngui.glade".format(current_path))
+
+        # build new combat tab
+        self.build_combat_tab()
 
     def bind_signals(self):
         ## window ##
@@ -609,6 +613,449 @@ class GnGGladeGui(AbstractGui):
 
         return self
 
+    def build_combat_tab(self):
+        notebook = self.get_object("notebook")
+
+        self.combat_main_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        self.combat_main_box.set_margin_start(5)
+        self.combat_main_box.set_margin_end(5)
+        self.combat_main_box.set_margin_top(5)
+
+        # --- Top bar ---
+        top_bar = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self.bt_iniciar_combate = Gtk.Button(label="Iniciar Combate")
+        self.bt_iniciar_combate.connect(
+            "clicked", Handler.onIniciarCombate)
+        self.bt_saltar_turno = Gtk.Button(label="Saltar Turno")
+        self.bt_saltar_turno.connect(
+            "clicked", Handler.onSaltarTurno)
+        self.bt_siguiente_turno = Gtk.Button(label="Siguiente")
+        self.bt_siguiente_turno.connect(
+            "clicked", Handler.onSiguienteTurno)
+        self.bt_finalizar_combate = Gtk.Button(label="Finalizar")
+        self.bt_finalizar_combate.connect(
+            "clicked", Handler.onFinalizarCombate)
+        self.lbl_ronda = Gtk.Label(label="Ronda: 0")
+        top_bar.pack_start(self.bt_iniciar_combate, False, False, 0)
+        top_bar.pack_start(self.bt_saltar_turno, False, False, 0)
+        top_bar.pack_start(self.bt_siguiente_turno, False, False, 0)
+        top_bar.pack_start(self.bt_finalizar_combate, False, False, 0)
+        top_bar.pack_end(self.lbl_ronda, False, False, 0)
+        self.combat_main_box.pack_start(top_bar, False, False, 0)
+
+        # --- Middle area ---
+        mid_paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        mid_paned.set_position(350)
+
+        # Left: combatants list
+        left_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        left_label = Gtk.Label(
+            label="<b>Combatientes</b>", use_markup=True,
+            xalign=0)
+        left_label.set_margin_start(5)
+        left_box.pack_start(left_label, False, False, 0)
+
+        self.combat_list = Gtk.ListBox()
+        self.combat_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        scroll_left = Gtk.ScrolledWindow()
+        scroll_left.set_min_content_width(250)
+        scroll_left.add(self.combat_list)
+        left_box.pack_start(scroll_left, True, True, 0)
+
+        # "Añadir todos los PNJs" button
+        self.bt_add_all_pnjs = Gtk.Button(label="Añadir todos los PNJs")
+        self.bt_add_all_pnjs.connect(
+            "clicked", Handler.onAddAllPnjs)
+        left_box.pack_start(self.bt_add_all_pnjs, False, False, 3)
+
+        mid_paned.pack1(left_box, True, False)
+
+        # Right: action panel
+        right_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        right_box.set_margin_start(10)
+        right_box.set_margin_end(10)
+
+        self.lbl_combat_status = Gtk.Label(
+            label="Selecciona combatientes y pulsa Iniciar")
+        self.lbl_combat_status.set_margin_top(10)
+        right_box.pack_start(self.lbl_combat_status, False, False, 0)
+
+        self.lbl_turno_actual = Gtk.Label(label="")
+        right_box.pack_start(self.lbl_turno_actual, False, False, 0)
+
+        # Target selector
+        target_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        target_box.pack_start(Gtk.Label(label="Objetivo:"),
+                              False, False, 0)
+        self.combo_objetivo = Gtk.ComboBoxText()
+        target_box.pack_start(self.combo_objetivo, True, True, 0)
+        right_box.pack_start(target_box, False, False, 0)
+
+        # Weapon selector
+        weapon_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        weapon_box.pack_start(Gtk.Label(label="Arma:"),
+                              False, False, 0)
+        self.combo_arma = Gtk.ComboBoxText()
+        weapon_box.pack_start(self.combo_arma, True, True, 0)
+        right_box.pack_start(weapon_box, False, False, 0)
+
+        # Magic / Distance checkboxes
+        check_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.check_magia_combate = Gtk.CheckButton(label="Magia")
+        self.check_distancia_combate = Gtk.CheckButton(label="Distancia")
+        check_box.pack_start(self.check_magia_combate, False, False, 0)
+        check_box.pack_start(self.check_distancia_combate,
+                             False, False, 0)
+        right_box.pack_start(check_box, False, False, 0)
+
+        # Bonus spinners
+        bonus_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        bonus_box.pack_start(Gtk.Label(label="Bonus:"), False, False, 0)
+        self.spin_bonus_atk = Gtk.SpinButton.new_with_range(-100, 100, 1)
+        self.spin_bonus_atk.set_value(0)
+        bonus_box.pack_start(self.spin_bonus_atk, False, False, 0)
+        bonus_box.pack_start(Gtk.Label(label="Def:"), False, False, 0)
+        self.spin_bonus_def = Gtk.SpinButton.new_with_range(-100, 100, 1)
+        self.spin_bonus_def.set_value(0)
+        bonus_box.pack_start(self.spin_bonus_def, False, False, 0)
+        right_box.pack_start(bonus_box, False, False, 0)
+
+        # Action buttons
+        action_btn_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self.bt_declarar_ataque = Gtk.Button(label="Declarar Ataque")
+        self.bt_declarar_ataque.connect(
+            "clicked", Handler.onDeclararAtaque)
+        self.bt_resolver_ataque = Gtk.Button(label="Lanzar Dados")
+        self.bt_resolver_ataque.set_sensitive(False)
+        self.bt_resolver_ataque.connect(
+            "clicked", Handler.onResolverAtaque)
+        action_btn_box.pack_start(self.bt_declarar_ataque, True, True, 0)
+        action_btn_box.pack_start(self.bt_resolver_ataque, True, True, 0)
+        right_box.pack_start(action_btn_box, False, False, 0)
+
+        # Result display
+        self.lbl_combate_result = Gtk.Label(label="")
+        self.lbl_combate_result.set_line_wrap(True)
+        right_box.pack_start(self.lbl_combate_result, False, False, 5)
+
+        mid_paned.pack2(right_box, True, False)
+        self.combat_main_box.pack_start(mid_paned, True, True, 0)
+
+        # --- Bottom: log ---
+        log_label = Gtk.Label(
+            label="<b>Registro</b>", use_markup=True, xalign=0)
+        log_label.set_margin_start(5)
+        self.combat_main_box.pack_start(log_label, False, False, 0)
+
+        self.combat_log_view = Gtk.TextView()
+        self.combat_log_view.set_editable(False)
+        self.combat_log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.combat_log_buffer = self.combat_log_view.get_buffer()
+        scroll_log = Gtk.ScrolledWindow()
+        scroll_log.set_min_content_height(100)
+        scroll_log.add(self.combat_log_view)
+        self.combat_main_box.pack_start(scroll_log, False, True, 0)
+
+        # Add tab
+        notebook.append_page(
+            self.combat_main_box, Gtk.Label(label="Combate"))
+        self.combat_main_box.show_all()
+
+        # State
+        self.combat_manager = None
+        self.set_combat_action_sensitive(False)
+
+    def load_combat_list(self):
+        children = self.combat_list.get_children()
+        for child in children:
+            self.combat_list.remove(child)
+
+        if not self.partida:
+            return
+
+        personajes = self.con.get_personajes(self.partida.id)
+        for pj in personajes:
+            row = Gtk.ListBoxRow()
+            hbox = Gtk.Box(
+                orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+            hbox.set_margin_start(5)
+            hbox.set_margin_end(5)
+
+            cb = Gtk.CheckButton(
+                label=f"{pj.nombre} ({'PJ' if pj.is_pj else 'PNJ'})")
+            cb.pj_id = pj.id
+            cb.pj_is_pj = pj.is_pj
+            hbox.pack_start(cb, True, True, 0)
+
+            hp_label = Gtk.Label(
+                label=f"HP {pj.hp} | ATQ {pj.combate}")
+            hbox.pack_end(hp_label, False, False, 0)
+
+            row.add(hbox)
+            self.combat_list.add(row)
+
+        self.combat_list.show_all()
+
+    def set_combat_action_sensitive(self, sensitive):
+        self.combo_objetivo.set_sensitive(sensitive)
+        self.combo_arma.set_sensitive(sensitive)
+        self.check_magia_combate.set_sensitive(sensitive)
+        self.check_distancia_combate.set_sensitive(sensitive)
+        self.spin_bonus_atk.set_sensitive(sensitive)
+        self.spin_bonus_def.set_sensitive(sensitive)
+        self.bt_declarar_ataque.set_sensitive(sensitive)
+        self.bt_saltar_turno.set_sensitive(sensitive)
+        self.bt_siguiente_turno.set_sensitive(sensitive)
+
+    def refresh_combat_tab(self):
+        if not self.combat_manager or not self.combat_manager.active:
+            return
+
+        mgr = self.combat_manager
+
+        # Update round label
+        self.lbl_ronda.set_label(f"Ronda: {mgr.round}")
+
+        # Update combatants list (turn order)
+        children = self.combat_list.get_children()
+        for child in children:
+            self.combat_list.remove(child)
+
+        for i, c in enumerate(mgr.turn_order):
+            row = Gtk.ListBoxRow()
+            hbox = Gtk.Box(
+                orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+            hbox.set_margin_start(5)
+            hbox.set_margin_end(5)
+
+            icon = "⚔️" if c.team == "aliados" else "👹"
+            marker = " ◄" if i == mgr.current_turn_index else ""
+            act = " ✓" if c.has_acted else ""
+            label = Gtk.Label(
+                label=f"{icon} {i + 1}. {c.nombre}  HP {c.hp}"
+                      f"{marker}{act}")
+            hbox.pack_start(label, False, False, 0)
+
+            row.add(hbox)
+            self.combat_list.add(row)
+
+        self.combat_list.show_all()
+
+        # Update action panel
+        current = mgr.get_current_combatant()
+        if current:
+            self.lbl_turno_actual.set_label(
+                f"Turno de: {current.nombre} ({current.team})")
+
+            # Populate target combo
+            self.combo_objetivo.remove_all()
+            targets = mgr.get_valid_targets(current.player_id)
+            for t in targets:
+                self.combo_objetivo.append(
+                    str(t.player_id),
+                    f"{t.nombre} (HP {t.hp})")
+            if targets:
+                self.combo_objetivo.set_active(0)
+
+            # Populate weapon combo
+            self.combo_arma.remove_all()
+            self.combo_arma.append("-1", "----")
+            self.combo_arma.set_active(0)
+            for w in current.attack_weapons:
+                ballesta = " ⚠recarga" if (
+                    w.get('es_ballesta') and \
+                    not current.ballesta_cargada) else ""
+                self.combo_arma.append(
+                    str(w['id']),
+                    f"{w['nombre']} ({w['valor']:+d}){ballesta}")
+
+        else:
+            self.lbl_turno_actual.set_label("Sin turno activo")
+
+        # Update buttons based on phase
+        if mgr.phase == CombatPhase.WAITING:
+            self.bt_declarar_ataque.set_sensitive(True)
+            self.bt_resolver_ataque.set_sensitive(False)
+            self.lbl_combate_result.set_label("")
+        elif mgr.phase == CombatPhase.DECLARED:
+            self.bt_declarar_ataque.set_sensitive(False)
+            self.bt_resolver_ataque.set_sensitive(True)
+            pa = mgr.pending_attack
+            if pa:
+                wn = pa['weapon']['nombre'] if pa['weapon'] else ''
+                self.lbl_combate_result.set_label(
+                    f"⏳ {pa['attacker_nombre']} ataca a "
+                    f"{pa['defender_nombre']} con {wn}\n"
+                    f"Esperando tirada...")
+        elif mgr.phase == CombatPhase.RESOLVED:
+            self.bt_declarar_ataque.set_sensitive(False)
+            self.bt_resolver_ataque.set_sensitive(False)
+
+        # Update log
+        self.combat_log_buffer.set_text(
+            "\n".join(mgr.log_entries[-20:]))
+
+        # Check combat over
+        winner = mgr.is_combat_over()
+        if winner:
+            self.lbl_combat_status.set_label(
+                f"¡Combate finalizado! Ganan: {winner}")
+
+        # Sync player window
+        self.refresh_combat_window()
+
+    def combat_log(self, msg):
+        end_iter = self.combat_log_buffer.get_end_iter()
+        self.combat_log_buffer.insert(end_iter, msg + "\n")
+
+    def build_combat_window(self):
+        combat_window = self.builder.get_object("combat_window")
+        for child in combat_window.get_children():
+            combat_window.remove(child)
+
+        self.cw_main_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.cw_main_box.set_margin_start(15)
+        self.cw_main_box.set_margin_end(15)
+        self.cw_main_box.set_margin_top(10)
+        self.cw_main_box.set_margin_bottom(10)
+
+        # Title
+        title_hbox = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL)
+        title = Gtk.Label(
+            label="<b>COMBATE</b>", use_markup=True)
+        title.set_markup('<span size="x-large" weight="bold">COMBATE</span>')
+        title_hbox.pack_start(title, False, False, 0)
+        self.cw_lbl_ronda = Gtk.Label(label="")
+        title_hbox.pack_end(self.cw_lbl_ronda, False, False, 0)
+        self.cw_main_box.pack_start(title_hbox, False, False, 5)
+
+        # Main grid: initiative + last attack
+        cw_grid = Gtk.Grid()
+        cw_grid.set_column_spacing(30)
+        cw_grid.set_row_spacing(5)
+        cw_grid.set_column_homogeneous(True)
+
+        # Left: initiative
+        self.cw_init_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        init_title = Gtk.Label(
+            label="<b>INICIATIVA</b>", use_markup=True, xalign=0)
+        self.cw_init_box.pack_start(init_title, False, False, 2)
+        self.cw_init_list = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.cw_init_box.pack_start(self.cw_init_list, True, True, 0)
+        cw_grid.attach(self.cw_init_box, 0, 0, 1, 1)
+
+        # Right: last attack
+        self.cw_attack_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        attack_title = Gtk.Label(
+            label="<b>ÚLTIMO ATAQUE</b>", use_markup=True, xalign=0)
+        self.cw_attack_box.pack_start(attack_title, False, False, 2)
+        self.cw_attack_content = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        self.cw_attack_box.pack_start(
+            self.cw_attack_content, True, False, 0)
+        cw_grid.attach(self.cw_attack_box, 1, 0, 1, 1)
+
+        self.cw_main_box.pack_start(cw_grid, False, True, 10)
+
+        # PJs section
+        pjs_title = Gtk.Label(
+            label="<b>PJS</b>", use_markup=True, xalign=0)
+        self.cw_main_box.pack_start(pjs_title, False, False, 2)
+        self.cw_pjs_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.cw_main_box.pack_start(self.cw_pjs_box, False, False, 0)
+
+        # PNJs section
+        pnjs_title = Gtk.Label(
+            label="<b>PNJS</b>", use_markup=True, xalign=0)
+        self.cw_main_box.pack_start(pnjs_title, False, False, 5)
+        self.cw_pnjs_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.cw_main_box.pack_start(self.cw_pnjs_box, False, False, 0)
+
+        combat_window.add(self.cw_main_box)
+        self.cw_main_box.show_all()
+
+    def refresh_combat_window(self):
+        if not hasattr(self, 'cw_init_list'):
+            return
+
+        mgr = self.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        self.cw_lbl_ronda.set_label(f"Ronda: {mgr.round}")
+
+        # Clear initiative list
+        for child in self.cw_init_list.get_children():
+            self.cw_init_list.remove(child)
+
+        # Initiative
+        for i, c in enumerate(mgr.turn_order):
+            icon = "⚔️" if c.team == "aliados" else "👹"
+            marker = " ◄" if i == mgr.current_turn_index else ""
+            act = " ✓" if c.has_acted else ""
+            lbl = Gtk.Label(
+                label=f"{icon} {i + 1}. {c.nombre}  <b>HP {c.hp}</b>"
+                      f"{marker}{act}",
+                use_markup=True, xalign=0)
+            self.cw_init_list.pack_start(lbl, False, False, 0)
+        self.cw_init_list.show_all()
+
+        # Clear attack content
+        for child in self.cw_attack_content.get_children():
+            self.cw_attack_content.remove(child)
+
+        # Last attack
+        if mgr.pending_attack and mgr.phase == CombatPhase.DECLARED:
+            pa = mgr.pending_attack
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=f"⚔️ {pa['attacker_nombre']} ataca a "
+                               f"👹 {pa['defender_nombre']}", xalign=0),
+                False, False, 0)
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label="⏳ Esperando tirada...", xalign=0),
+                False, False, 0)
+        elif mgr.log_entries:
+            last = mgr.log_entries[-1]
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=last, xalign=0, wrap=True),
+                False, False, 0)
+        self.cw_attack_content.show_all()
+
+        # Clear PJs/PNJs
+        for child in self.cw_pjs_box.get_children():
+            self.cw_pjs_box.remove(child)
+        for child in self.cw_pnjs_box.get_children():
+            self.cw_pnjs_box.remove(child)
+
+        for c in mgr.combatants:
+            stats = (
+                f"{c.nombre}  <b>HP {c.hp}</b> | ATQ {c.combate}"
+                f" | DEF {c.combate + c.defense_bonus}")
+            lbl = Gtk.Label(label=stats, use_markup=True, xalign=0)
+            if c.is_pj:
+                self.cw_pjs_box.pack_start(lbl, False, False, 0)
+            else:
+                self.cw_pnjs_box.pack_start(lbl, False, False, 0)
+
+        self.cw_pjs_box.show_all()
+        self.cw_pnjs_box.show_all()
+
 
 class Handler:
     def onDestroy(self, *args):
@@ -657,6 +1104,7 @@ class Handler:
             gui.limpiar_form_personaje()
             gui.load_personajes_combos()
             gui.load_personajes_disponibles_combos()
+            gui.load_combat_list()
 
     def onBorrarPartida(self, *args):
         gui, con = get_utils()
@@ -683,9 +1131,8 @@ class Handler:
 
     def onShowCombates(self, *args):
         gui, con = get_utils()
-
-        ## combat window ##
         combat_window = gui.builder.get_object("combat_window")
+        gui.build_combat_window()
         combat_window.show_all()
 
     def onShowStats(self, *args):
@@ -2258,6 +2705,130 @@ class Handler:
         if refrescar_personajes:
             gui.refrescar_pantalla_stats()
 
+
+    ## COMBAT HANDLERS ##
+    def onIniciarCombate(self, *args):
+        gui, con = get_utils()
+        if not gui.partida:
+            return
+
+        # Gather selected combatants from checkboxes
+        selected_ids = []
+        for row in gui.combat_list.get_children():
+            hbox = row.get_children()[0]
+            cb = hbox.get_children()[0]
+            if isinstance(cb, Gtk.CheckButton) and cb.get_active():
+                selected_ids.append(cb.pj_id)
+
+        if not selected_ids:
+            gui.combat_log("No hay combatientes seleccionados")
+            return
+
+        gui.combat_manager = con.init_combat(selected_ids)
+        gui.refresh_combat_tab()
+        gui.set_combat_action_sensitive(True)
+        gui.lbl_combat_status.set_label("¡Combate iniciado!")
+
+    def onAddAllPnjs(self, *args):
+        gui, con = get_utils()
+        for row in gui.combat_list.get_children():
+            hbox = row.get_children()[0]
+            cb = hbox.get_children()[0]
+            if isinstance(cb, Gtk.CheckButton) and not cb.pj_is_pj:
+                cb.set_active(True)
+
+    def onSaltarTurno(self, *args):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        mgr.skip_turn()
+        mgr.next_turn()
+        gui.refresh_combat_tab()
+
+    def onSiguienteTurno(self, *args):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        mgr.next_turn()
+        gui.refresh_combat_tab()
+
+    def onFinalizarCombate(self, *args):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if mgr and mgr.active:
+            con.apply_combat_hp(mgr)
+            gui.combat_log(f"--- Combate finalizado ---")
+        gui.combat_manager = None
+        gui.set_combat_action_sensitive(False)
+        gui.lbl_ronda.set_label("Ronda: 0")
+        gui.lbl_combat_status.set_label(
+            "Selecciona combatientes y pulsa Iniciar")
+        gui.lbl_turno_actual.set_label("")
+        gui.lbl_combate_result.set_label("")
+        gui.combat_log_buffer.set_text("")
+
+    def onDeclararAtaque(self, *args):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        current = mgr.get_current_combatant()
+        if not current:
+            return
+
+        # Get selected target
+        target_iter = gui.combo_objetivo.get_active_id()
+        if not target_iter:
+            return
+        defender_id = int(target_iter)
+
+        # Get selected weapon
+        weapon_id_str = gui.combo_arma.get_active_id()
+        weapon = None
+        if weapon_id_str and weapon_id_str != "-1":
+            for w in current.attack_weapons:
+                if str(w['id']) == weapon_id_str:
+                    weapon = w
+                    break
+
+        magic = gui.check_magia_combate.get_active()
+        distance = gui.check_distancia_combate.get_active()
+        bonus_atk = gui.spin_bonus_atk.get_value_as_int()
+        bonus_def = gui.spin_bonus_def.get_value_as_int()
+
+        mgr.declare_attack(
+            current.player_id, defender_id,
+            weapon=weapon, magic=magic, distance=distance,
+            bonus_atk=bonus_atk, bonus_def=bonus_def,
+        )
+        gui.refresh_combat_tab()
+
+    def onResolverAtaque(self, *args):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        result = mgr.resolve_attack()
+        if not result:
+            return
+
+        # Persist HP to DB
+        con.apply_combat_hp(mgr)
+
+        gui.refresh_combat_tab()
+        gui.lbl_combate_result.set_label(
+            f"🎲 ATQ {result['attacker_val']} vs "
+            f"DEF {result['defender_val']}\n"
+            f"→ {result['log_msg']}")
+        # Reset buttons for next turn
+        gui.bt_declarar_ataque.set_sensitive(True)
+        gui.bt_resolver_ataque.set_sensitive(False)
 
     def voidCallback(self, *args):
         pass

@@ -2,6 +2,7 @@ import logging
 
 from pprint import pformat
 
+from .combat import CombatManager
 from .core import Core
 from .models import *
 
@@ -703,3 +704,68 @@ class Controller():
         }
 
         return ret
+
+    ### NUEVO SISTEMA DE COMBATE ###
+    def init_combat(self, personajes_ids):
+        mgr = CombatManager()
+        for pj_id in personajes_ids:
+            player = self.get_personaje(pj_id)
+            equipos = self.get_equipos_personaje(pj_id)
+            mods = self.get_mods()
+
+            mod_ataque, mod_defensa, mod_agilidad, mod_magia = \
+                None, None, None, None
+            for mod in mods:
+                if mod.nombre == 'Ataque':
+                    mod_ataque = mod
+                elif mod.nombre == 'Defensa':
+                    mod_defensa = mod
+                elif mod.nombre == 'Agilidad':
+                    mod_agilidad = mod
+                elif mod.nombre == 'Magia':
+                    mod_magia = mod
+
+            def_bonus = self.bonus_equipo_personaje(mod_defensa, player) \
+                if mod_defensa else 0
+            agil_bonus = self.bonus_equipo_personaje(mod_agilidad, player) \
+                if mod_agilidad else 0
+            magia_bonus = self.bonus_equipo_personaje(mod_magia, player) \
+                if mod_magia else 0
+
+            team = 'aliados' if player.is_pj else 'enemigos'
+
+            combatant = mgr.add_combatant({
+                'player_id': player.id,
+                'nombre': player.nombre,
+                'hp': player.hp,
+                'fuerza': player.fuerza,
+                'agilidad': player.agilidad,
+                'combate': player.combate,
+                'magia': player.magia,
+                'team': team,
+                'is_pj': player.is_pj,
+            })
+
+            combatant.defense_bonus = def_bonus
+            combatant.agilidad_bonus = agil_bonus
+            combatant.magia_bonus = magia_bonus
+
+            attack_weapons = []
+            for eq in equipos:
+                if eq.mod and eq.mod.nombre == 'Ataque':
+                    attack_weapons.append({
+                        'id': eq.id,
+                        'nombre': eq.nombre,
+                        'valor': eq.valor,
+                        'es_arco': eq.es_arco,
+                        'es_ballesta': eq.es_ballesta,
+                    })
+            combatant.attack_weapons = attack_weapons
+
+        mgr.roll_initiative()
+        return mgr
+
+    def apply_combat_hp(self, combat_mgr):
+        for c in combat_mgr.combatants:
+            datos = {'hp': c.hp}
+            self.editar_personaje(c.player_id, datos)
