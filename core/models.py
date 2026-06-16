@@ -45,6 +45,7 @@ MOD_TYPE = [
 ]
 
 def init_db(test=False, db_instance=None):
+    global db
     if not db_instance:
         if test:
             db = SqliteDatabase(':memory:')
@@ -54,7 +55,7 @@ def init_db(test=False, db_instance=None):
         db = db_instance
 
     db.bind(MODELS, bind_refs=False, bind_backrefs=False)
-    db.connect()
+    db.connect(reuse_if_open=True)
 
     # init tables
     db.create_tables(MODELS)

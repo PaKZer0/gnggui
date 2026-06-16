@@ -7,6 +7,7 @@ from gi.repository import Gtk
 from unittest import TestCase, main
 from faker import Faker
 
+from gui.abstractgui import AbstractGui
 from gui.gtkgui import run_gui
 from core.models import init_db
 from core.controller import Controller
@@ -103,6 +104,10 @@ class DatabaseCreator:
 
         return cls.__instance
 
+    @classmethod
+    def reset_instance(cls):
+        cls.__instance = None
+
     ## partida ##
     def generar_partida(self):
         return {
@@ -173,7 +178,9 @@ class BaseTestGtkGui(TestCase):
     def tearDown(self):
         self.con.drop_db()
         self.con.close_db()
+        DatabaseCreator.reset_instance()
         self.gui.exit()
+        AbstractGui.reset_instance()
 
 
 class BaseConDatosGtkGui(BaseTestGtkGui):
@@ -182,7 +189,6 @@ class BaseConDatosGtkGui(BaseTestGtkGui):
         self.db_creator = DatabaseCreator.get_instance(con=con)
         self.db_creator.fill_full_db()
         db_instance = con.get_db()
-
         super().setUp(db_instance=db_instance)
 
     def comprobar_combos_personaje(self, id_partida=None):
