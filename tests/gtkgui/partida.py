@@ -62,10 +62,8 @@ class BorrarPartidaTest(BaseTestGtkGui):
 class CargarPartidaTest(BaseConDatosGtkGui):
     def comprobar_pestanyas(self, should_be_active=True):
         tab1 = self.gui.builder.get_object("tab-partida")
-        tab2 = self.gui.builder.get_object("tab-equipo")
         tab3 = self.gui.builder.get_object("tab-personaje")
         tab4 = self.gui.builder.get_object("tab-tiradas")
-        tab5 = self.gui.builder.get_object("tab-combate")
 
         assert_function = 'assertFalse'
 
@@ -75,7 +73,6 @@ class CargarPartidaTest(BaseConDatosGtkGui):
         getattr(self, assert_function)(tab1.is_sensitive())
         getattr(self, assert_function)(tab3.is_sensitive())
         getattr(self, assert_function)(tab4.is_sensitive())
-        getattr(self, assert_function)(tab5.is_sensitive())
 
     def test_cargar_editar_partida(self):
         ## cargar

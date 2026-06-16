@@ -88,6 +88,20 @@ Do not try to `pip install pygobject` — it's provided by the `python3-gi` syst
 - The `stats_window` has a `deleteme-row` placeholder label that is removed programmatically on first `onShowStats` — tests must account for this.
 - `GnGGladeGui` is a singleton; `run_gui(test=True)` uses `get_instance()` which returns the same instance.
 
+**Bug workflow**: When a GUI bug is reported, always create a test to reproduce it first, then fix. This ensures regression coverage.
+
+## Combat system
+
+- **Two combat systems coexist**: The old 1v1 system (`Controller.iniciativa()`, `Controller.combate()`) is still used by the Tiradas tab. The new multi-combatant system (`CombatManager` in `core/combat.py`) is used by the Combate tab.
+- **`CombatManager`** is a pure-logic class (no DB access) that coordinates N combatants through initiative, turn order, attacks, and damage. The controller persists HP changes to the DB via `apply_combat_hp()`.
+- **`Combatant`** wraps a player with combat state: initiative roll, HP, ballesta tracking (`ballesta_cargada`, `skip_next_turn`), team, weapons.
+- **Three attack phases**: `WAITING` → `DECLARED` (GM selects target/weapon, shown to players) → `RESOLVED` (dice rolled, damage applied) → next turn.
+- **Ballesta**: Fires every other turn. After firing, `ballesta_cargada=False` and `skip_next_turn=True`. Skipping a turn recharges the ballesta.
+- **Distance attacks**: When `distance=True`, negative results cause no self-damage (arrow misses instead of backfiring).
+- **Equipment fields**: `Equipo` has `es_arco` (ranged) and `es_ballesta` (crossbow, alternate turns) boolean fields, added via migration.
+- The **Combate tab** is built programmatically (not in glade); its widgets are created in `build_combat_tab()` and managed through `refresh_combat_tab()`.
+- The **combat_window** (player-facing) is also rebuilt programmatically in `build_combat_window()` and synced via `refresh_combat_window()`.
+
 ## Packaging
 
 - `setup.py` uses `cx_Freeze` to build a Windows executable. Entry point is `gtkmain.py` (not `main.py`). Packages `gi`, excludes `tkinter`.
