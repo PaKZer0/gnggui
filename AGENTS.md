@@ -15,8 +15,8 @@ core/               ← backend
   core.py             Dice engine (d8 system)
   controller.py       Business logic (CRUD, rolls, combat)
 gui/                ← GTK+3 frontend
-  abstractgui.py      Singleton base, holds Controller
-  gtkgui.py           GTK app (~2500 lines, Glade builder)
+  abstractgui.py      Singleton base, generic combo/spinner loading
+  gtkgui.py           GTK app (~2250 lines, Glade builder)
   gngui.glade         Glade UI definition file
 tests/              ← unittest suite (in-memory SQLite)
 ```
@@ -46,8 +46,18 @@ There is no `requirements.txt`, no linter, and no typechecker configured.
 
 ```
 sudo apt install libgirepository1.0-dev python3-gi gobject-introspection gir1.2-gtk-3.0
-pip install wheel peewee pygobject faker
+pip install wheel peewee faker
 ```
+
+**Use a virtualenv with `--system-site-packages`** so the system `gi` (GObject Introspection) is available:
+
+```
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
+pip install wheel peewee faker
+```
+
+Do not try to `pip install pygobject` — it's provided by the `python3-gi` system package.
 
 ## Database quirks
 
@@ -67,3 +77,4 @@ pip install wheel peewee pygobject faker
 ## Packaging
 
 - `setup.py` uses `cx_Freeze` to build a Windows executable. Entry point is `gtkmain.py` (not `main.py`). Packages `gi`, excludes `tkinter`.
+- `setup_win.py` is an alternative cx_Freeze script for **MSYS2/MinGW** environments. It bundles all required GTK+3 DLLs and GI typelib files for standalone distribution on Windows.
