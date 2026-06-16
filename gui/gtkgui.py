@@ -29,204 +29,7 @@ class GnGGladeGui(AbstractGui):
     _stats_pjs = OrderedDict()
     _stats_label_attrs = None
 
-    def get_mods_options(self, with_empty=True):
-        mods = self.con.get_mods()
-        ret = Gtk.ListStore(int, str)
-
-        # iniciar iter list mods equipo
-        if with_empty:
-            self.eqmod_iters = {}
-
-            # append empty
-            empty_iter = ret.append([-1, ''])
-            self.eqmod_iters[-1] = empty_iter
-
-        for mod in mods:
-            logger.debug('Cargando mod id {} nombre {}'.format(
-                            mod.id, mod.nombre))
-            new_iter = ret.append([mod.id, mod.nombre])
-            if with_empty:
-                self.eqmod_iters[mod.id] = new_iter
-
-        return ret
-
-    def load_mods_combo(self):
-        # cargar combo partida
-        renderer_text = Gtk.CellRendererCombo()
-        mods_combos = []
-        mods_combos.append((self.builder.get_object("combo-equipo-mod"), True))
-        mods_combos.append((self.builder.get_object("combo-mod-tirada"), False))
-
-        for combo, with_empty in mods_combos:
-            mods_store = self.get_mods_options(with_empty)
-            combo.clear()
-            combo.set_model(mods_store)
-            combo.pack_start(renderer_text, True)
-            combo.add_attribute(renderer_text, "text", 1)
-
-    def get_razas_options(self):
-        razas = self.con.get_razas()
-        ret = Gtk.ListStore(int, str)
-
-        # iniciar iter list razas pj
-        self.pjraza_iters = {}
-
-        for raza in razas:
-            logger.debug('Cargando raza id {} nombre {}'.format(
-                            raza.id, raza.nombre))
-            new_iter = ret.append([raza.id, raza.nombre])
-            self.pjraza_iters[raza.id] = new_iter
-
-        return ret
-
-    def load_razas_combo(self):
-        # cargar combo partida
-        renderer_text = Gtk.CellRendererCombo()
-        mods_store = self.get_razas_options()
-        combo_mods = self.builder.get_object("combo-personaje-raza")
-        combo_mods.clear()
-        combo_mods.set_model(mods_store)
-        combo_mods.pack_start(renderer_text, True)
-        combo_mods.add_attribute(renderer_text, "text", 1)
-
-    def get_equipos_options(self):
-        equipos = self.con.get_equipos()
-        ret = Gtk.ListStore(int, str)
-
-        # iniciar iter list equipo pj
-        self.pjequi_iters = {}
-
-        # añadir equipo vacío
-        empty_iter = ret.append([None, None])
-        self.pjequi_iters[-1] = empty_iter
-
-        for equipo in equipos:
-            texto_mod = ''
-            if equipo.mod:
-                if equipo.valor > 0:
-                    texto_mod = ' +{} en {}'.format(equipo.valor, equipo.mod.nombre)
-                elif equipo.valor < 0:
-                    texto_mod = ' {} en {}'.format(equipo.valor, equipo.mod.nombre)
-
-            texto_nombre = '{}{}'.format(
-                equipo.nombre,
-                texto_mod,
-            )
-            logger.debug('Cargando equipo id {} nombre {}'.format(
-                            equipo.id, texto_nombre))
-            new_iter = ret.append([equipo.id, texto_nombre])
-            self.pjequi_iters[equipo.id] = new_iter
-
-        return ret
-
-    def load_equipos_combo(self):
-        # cargar combo equipos
-        renderer_text = Gtk.CellRendererCombo()
-        mods_store = self.get_equipos_options()
-
-        combos_mods = [
-            self.builder.get_object("combo-personaje-equipo"),
-            self.builder.get_object("combo-equipo-asociado"),
-        ]
-
-        for combo_mods in combos_mods:
-            combo_mods.clear()
-            combo_mods.set_model(mods_store)
-            combo_mods.pack_start(renderer_text, True)
-            combo_mods.add_attribute(renderer_text, "text", 1)
-
-    def get_personajes_options(self):
-        logger.debug('Cargando personajes de partida {}'.format(self.partida.id))
-        personajes = self.con.get_personajes(self.partida.id)
-        ret = Gtk.ListStore(int, str)
-
-        # iniciar iter list equipo pj
-        self.pj_iters = {}
-
-        for personaje in personajes:
-            txt_nombre = personaje.combo_str()
-            logger.debug('Cargando personaje id {} nombre {}'.format(
-                            personaje.id, txt_nombre))
-            new_iter = ret.append([personaje.id, txt_nombre])
-
-        return ret
-
-    def load_personajes_combos(self):
-        # cargar combo equipos
-        renderer_text = Gtk.CellRendererCombo()
-
-        combos_pj = []
-        combos_pj.append(self.builder.get_object("combo-pj-tirada"))
-        combos_pj.append(self.builder.get_object("combo-pnj-tirada"))
-        combos_pj.append(self.builder.get_object("combo-pj-combate"))
-        combos_pj.append(self.builder.get_object("combo-pnj-combate"))
-        pjs_store = self.get_personajes_options()
-
-        for combo in combos_pj:
-            combo.clear()
-            combo.set_model(pjs_store)
-            combo.pack_start(renderer_text, True)
-            combo.add_attribute(renderer_text, "text", 1)
-
-        self.id_pj_ini = None
-        self.id_pnj_ini = None
-
-    def get_personajes_disponibles_options(self):
-        logger.debug('Cargando personajes disponibles para {}'.format(self.partida.id))
-        personajes = self.con.get_personajes_disponibles(self.partida.id)
-        ret = Gtk.ListStore(int, str)
-
-        # iniciar iter list equipo pj
-        self.pj_iters = {}
-
-        for personaje in personajes:
-            txt_nombre = personaje.combo_str()
-            logger.debug('Cargando personaje id {} nombre {}'.format(
-                            personaje.id, txt_nombre))
-            new_iter = ret.append([personaje.id, txt_nombre])
-
-        return ret
-
-    def load_personajes_disponibles_combos(self):
-        # cargar combo equipos
-        renderer_text = Gtk.CellRendererCombo()
-
-        combos_pj = []
-        combos_pj.append(self.builder.get_object("combo-personaje-importar"))
-        pjs_store = self.get_personajes_disponibles_options()
-
-        for combo in combos_pj:
-            combo.clear()
-            combo.set_model(pjs_store)
-            combo.pack_start(renderer_text, True)
-            combo.add_attribute(renderer_text, "text", 1)
-
-    def get_dificultades_options(self):
-        dificultades = self.con.get_dificultades()
-        ret = Gtk.ListStore(int, str)
-
-        for dificultad in dificultades:
-            txt_dificultad = '{} ({})'.format(dificultad.texto, dificultad.valor)
-            logger.debug('Cargando dificultad  {}'.format(txt_dificultad))
-            new_iter = ret.append([dificultad.id, txt_dificultad])
-
-        return ret
-
-    def load_dificultades_combo(self):
-        # cargar combo equipos
-        renderer_text = Gtk.CellRendererCombo()
-        mods_store = self.get_dificultades_options()
-        combo_mods = self.builder.get_object("combo-dificultad-tirada")
-        combo_mods.clear()
-        combo_mods.set_model(mods_store)
-        combo_mods.pack_start(renderer_text, True)
-        combo_mods.add_attribute(renderer_text, "text", 1)
-
-    def load_spiners(self):
-        # get spinners
-        equipo_valor = self.get_object("spin-equipo-valor")
-        equipo_equipoasociado = self.get_object("spin-equipo-unidades")
-        pj_hp = self.get_object("spinner-personaje-hp")
+    def get_skill_spinners(self):
         pj_fuerza = self.get_object("spinner-personaje-fuerza")
         pj_agilidad = self.get_object("spinner-personaje-agilidad")
         pj_inteligencia = self.get_object("spinner-personaje-inteligencia")
@@ -236,37 +39,43 @@ class GnGGladeGui(AbstractGui):
         pj_latrocinio = self.get_object("spinner-personaje-latrocinio")
         pj_magia = self.get_object("spinner-personaje-magia")
         pj_sociales = self.get_object("spinner-personaje-sociales")
-        pj_multiplicar = self.get_object("spinner-personaje-multiplicar")
-        bonuspj_tirada = self.get_object("spinner-bonuspj-tirada")
-        bonuspnj_tirada = self.get_object("spinner-bonuspnj-tirada")
+
+        return [pj_fuerza, pj_agilidad, pj_inteligencia,
+                    pj_carisma, pj_combate, pj_conocimientos, 
+                    pj_latrocinio, pj_magia, pj_sociales]
+
+    def get_hp_spinners(self):
+        pj_hp = self.get_object("spinner-personaje-hp")
         hppj_combate = self.get_object("spin-hppj-combate")
         hppnj_combate = self.get_object("spin-hppnj-combate")
+
+        return [pj_hp, hppj_combate, hppnj_combate]
+
+    def get_other_spinners(self):
+        equipo_valor = self.get_object("spin-equipo-valor")
+        equipo_equipoasociado = self.get_object("spin-equipo-unidades")
+        bonuspj_tirada = self.get_object("spinner-bonuspj-tirada")
+        bonuspnj_tirada = self.get_object("spinner-bonuspnj-tirada")
         bonusinipj_combate = self.get_object("spin-bonusinipj-combate")
         bonusinipnj_combate = self.get_object("spin-bonusinipnj-combate")
         bonuscombpj_combate = self.get_object("spin-bonuscombpj-combate")
         bonuscombpnj_combate = self.get_object("spin-bonuscombpnj-combate")
+        pj_multiplicar = self.get_object("spinner-personaje-multiplicar")
 
-        skill_spiners = [pj_fuerza, pj_agilidad, pj_inteligencia,
-                            pj_inteligencia, pj_carisma, pj_combate,
-                            pj_conocimientos, pj_latrocinio, pj_magia,
-                            pj_sociales]
+        return [equipo_valor, equipo_equipoasociado,
+                    bonuspj_tirada, bonuspnj_tirada,
+                    bonusinipj_combate, bonusinipnj_combate,
+                    bonuscombpj_combate, bonuscombpnj_combate,
+                    pj_multiplicar]
 
-        hp_spinners = [pj_hp, hppj_combate, hppnj_combate]
-
-        all_spiners = [ equipo_valor, equipo_equipoasociado,
-                            bonuspj_tirada, bonuspnj_tirada,
-                            bonusinipj_combate, bonusinipnj_combate,
-                            bonuscombpj_combate, bonuscombpnj_combate,
-                            pj_multiplicar
-                        ] + skill_spiners + hp_spinners
-
+    def init_all_spinners(self, all_spinners):
         # set all to integer spinners
-        for spiner in all_spiners:
+        for spiner in all_spinners:
             spiner.set_digits(0)
             spiner.set_numeric(True)
 
         # set adjustements
-        for spiner in all_spiners:
+        for spiner in all_spinners:
             #value, lower, upper, step_increment, page_increment, page_size
             adjustment = dict(
                 value=0,
@@ -278,7 +87,8 @@ class GnGGladeGui(AbstractGui):
             )
             spiner.set_adjustment(Gtk.Adjustment(**adjustment))
 
-        for spiner in skill_spiners:
+    def init_skill_spinners(self, skill_spinners):
+        for spiner in skill_spinners:
             adjustment = dict(
                 value=0,
                 lower=1,
@@ -289,6 +99,7 @@ class GnGGladeGui(AbstractGui):
             )
             spiner.set_adjustment(Gtk.Adjustment(**adjustment))
 
+    def init_hp_spinners(self, hp_spinners):
         for spiner in hp_spinners:
             adjustment = dict(
                 value=0,
@@ -300,35 +111,11 @@ class GnGGladeGui(AbstractGui):
             )
             spiner.set_adjustment(Gtk.Adjustment(**adjustment))
 
-    def build(self):
+    def build_native(self):
         # build glade
         self.builder = Gtk.Builder()
         current_path = os.path.dirname(__file__)
         self.builder.add_from_file("{}/gngui.glade".format(current_path))
-
-        # cargar combos
-        self.load_partidas_combo()
-        self.load_mods_combo()
-        self.load_razas_combo()
-        self.load_equipos_combo()
-        self.load_dificultades_combo()
-        self.load_spiners()
-
-        # cargar lista equipo
-        self.load_list_equipo()
-
-        # set vars
-        self.partida             = None
-        self.id_personaje_sel    = None
-        self.id_pj_ini           = None
-        self.id_pnj_ini          = None
-        self.id_pj_ataca         = None
-        self.id_pj_defiende      = None
-        self.ataca_pj            = None
-        self.bt_asignar_activado = False
-        self.bt_reset_activado   = False
-        self.check_magia_ini     = False
-        self.check_magia_com     = False
 
     def bind_signals(self):
         ## window ##
@@ -460,26 +247,44 @@ class GnGGladeGui(AbstractGui):
 
         Gtk.main_quit()
 
-    def get_partidas_options(self):
-        partidas = self.con.get_partidas()
+    def build_fmt_option_list(self, abstract_list, id_attr, fmt_func, 
+        option_name, with_empty=False, self_iters=None):
         ret = Gtk.ListStore(int, str)
 
-        for partida in partidas:
-            logger.debug('Cargando partida id {} nombre {}'.format(
-                            partida.id, partida.nombre))
-            ret.append([partida.id, partida.nombre])
+        # iniciar iter list
+        if self_iters:
+            setattr(self, self_iters,  {})
+
+        if with_empty:
+            # append empty
+            empty_iter = ret.append([-1, ''])
+
+            if self_iters:
+                iters = getattr(self, self_iters)
+                iters[-1] = empty_iter
+                setattr(self, self_iters,  iters)
+
+        for item in abstract_list:
+            id_value = getattr(item, id_attr)
+            str_value = fmt_func(item)
+            logger.debug(
+                f'Cargando {option_name} id {id_value} nombre {str_value}')
+            new_iter = ret.append([id_value, str_value])
+
+            if self_iters:
+                iters = getattr(self, self_iters)
+                iters[id_value] = new_iter
+                setattr(self, self_iters,  iters)
 
         return ret
 
-    def load_partidas_combo(self):
-        # cargar combo partida
+    def load_combo(self, option_list, id_combo):
         renderer_text = Gtk.CellRendererCombo()
-        partidas_store = self.get_partidas_options()
-        combo_partidas = self.builder.get_object("combo-partida")
-        combo_partidas.clear()
-        combo_partidas.set_model(partidas_store)
-        combo_partidas.pack_start(renderer_text, True)
-        combo_partidas.add_attribute(renderer_text, "text", 1)
+        combo = self.builder.get_object(id_combo)
+        combo.clear()
+        combo.set_model(option_list)
+        combo.pack_start(renderer_text, True)
+        combo.add_attribute(renderer_text, "text", 1)
 
     def load_partida_info(self, partida=None):
         if not partida:
