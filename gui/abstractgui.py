@@ -12,10 +12,15 @@ class AbstractGui():
 
     @classmethod
     def get_instance(cls, test=False, db_instance=None):
-        if not cls.instance:
-            cls.instance = cls(test=test, db_instance=db_instance)
+        if not AbstractGui.instance:
+            AbstractGui.instance = cls(
+                test=test, db_instance=db_instance)
 
-        return cls.instance
+        return AbstractGui.instance
+
+    @classmethod
+    def reset_instance(cls):
+        AbstractGui.instance = None
 
     @classmethod
     def get_controller(cls):

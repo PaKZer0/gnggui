@@ -19,7 +19,7 @@ class Controller():
         drop_db()
 
     def get_db(self):
-        get_db()
+        return get_db()
 
     ### PARTIDAS ###
     def get_partidas(self):
