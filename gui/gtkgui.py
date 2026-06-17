@@ -599,6 +599,7 @@ class GnGGladeGui(AbstractGui):
         tab3.set_sensitive(sensitive)
         tab4 = self.builder.get_object("tab-tiradas")
         tab4.set_sensitive(sensitive)
+        self.tab_combate_label.set_sensitive(sensitive)
 
     def run(self):
         super().run()
@@ -765,9 +766,10 @@ class GnGGladeGui(AbstractGui):
         # Remove old combat tab (page 5 in the glade notebook)
         notebook.remove_page(5)
 
-        # Add tab
-        notebook.append_page(
-            self.combat_main_box, Gtk.Label(label="Combate"))
+        # Add tab (disabled until partida is loaded)
+        self.tab_combate_label = Gtk.Label(label="Combate")
+        self.tab_combate_label.set_sensitive(False)
+        notebook.append_page(self.combat_main_box, self.tab_combate_label)
         self.combat_main_box.show_all()
 
         # Refresh combat list when tab is selected
@@ -1069,6 +1071,17 @@ class GnGGladeGui(AbstractGui):
                 Gtk.Label(label=f"⚔️ {pa['attacker_nombre']} ataca a "
                                 f"👹 {pa['defender_nombre']}", xalign=0),
                 False, False, 0)
+            if pa.get('weapon') and pa['weapon'].get('nombre'):
+                w = pa['weapon']
+                self.cw_attack_content.pack_start(
+                    Gtk.Label(label=f"Arma: {w['nombre']} "
+                                      f"({w.get('valor', 0):+d})",
+                              xalign=0),
+                    False, False, 0)
+            if pa.get('magic'):
+                self.cw_attack_content.pack_start(
+                    Gtk.Label(label="🔮 Ataque mágico", xalign=0),
+                    False, False, 0)
             self.cw_attack_content.pack_start(
                 Gtk.Label(label="⏳ Esperando tirada...", xalign=0),
                 False, False, 0)
