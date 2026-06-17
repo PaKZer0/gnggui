@@ -234,6 +234,8 @@ class CombatManager:
             'defender_hp': defender.hp,
             'attacker_val': atk_val,
             'defender_val': def_val,
+            'attacker_nombre': attacker.nombre,
+            'defender_nombre': defender.nombre,
             'weapon_bonus': weapon_bonus,
             'weapon_nombre': weapon_nombre,
             'bonus_atk': pa['bonus_atk'],

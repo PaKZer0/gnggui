@@ -1004,6 +1004,19 @@ class GnGGladeGui(AbstractGui):
             orientation=Gtk.Orientation.VERTICAL, spacing=1)
         self.cw_main_box.pack_start(self.cw_pnjs_box, False, False, 0)
 
+        # Log section
+        log_title = Gtk.Label(
+            label="<b>REGISTRO</b>", use_markup=True, xalign=0)
+        self.cw_main_box.pack_start(log_title, False, False, 5)
+        self.cw_log_view = Gtk.TextView()
+        self.cw_log_view.set_editable(False)
+        self.cw_log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.cw_log_buffer = self.cw_log_view.get_buffer()
+        cw_scroll = Gtk.ScrolledWindow()
+        cw_scroll.set_min_content_height(80)
+        cw_scroll.add(self.cw_log_view)
+        self.cw_main_box.pack_start(cw_scroll, True, True, 0)
+
         combat_window.add(self.cw_main_box)
         self.cw_main_box.show_all()
 
@@ -1054,10 +1067,60 @@ class GnGGladeGui(AbstractGui):
             pa = mgr.pending_attack
             self.cw_attack_content.pack_start(
                 Gtk.Label(label=f"⚔️ {pa['attacker_nombre']} ataca a "
-                               f"👹 {pa['defender_nombre']}", xalign=0),
+                                f"👹 {pa['defender_nombre']}", xalign=0),
                 False, False, 0)
             self.cw_attack_content.pack_start(
                 Gtk.Label(label="⏳ Esperando tirada...", xalign=0),
+                False, False, 0)
+        elif hasattr(self, 'last_combat_result') and \
+                self.last_combat_result:
+            r = self.last_combat_result
+            wn = f" {r.get('weapon_nombre', '')}" if r.get(
+                'weapon_nombre') else ""
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=f"🎲 {r['attacker_nombre']} → "
+                                f"{r['defender_nombre']}{wn}",
+                          xalign=0),
+                False, False, 0)
+            # Attacker breakdown
+            atk_total = r['attacker_val'] + r['dado1'] + r.get(
+                'weapon_bonus', 0) + r.get('bonus_atk', 0)
+            atk_line = (
+                f"⚔️ {r['attacker_nombre']}: "
+                f"CO {r['attacker_val']} + 🎲{r['dado1']}")
+            if r.get('weapon_bonus'):
+                atk_line += f" + {r['weapon_bonus']}(arma)"
+            if r.get('bonus_atk'):
+                atk_line += f" + {r['bonus_atk']}(bonus)"
+            atk_line += f" = {atk_total}"
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=atk_line, xalign=0), False, False, 0)
+
+            # Defender breakdown
+            def_total = r['defender_val'] + r['dado2'] + r.get(
+                'bonus_def', 0)
+            def_line = (
+                f"🛡️ {r['defender_nombre']}: "
+                f"CO {r['defender_val']} + 🎲{r['dado2']}")
+            if r.get('bonus_def'):
+                def_line += f" + {r['bonus_def']}(bonus)"
+            def_line += f" = {def_total}"
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=def_line, xalign=0), False, False, 0)
+
+            # Result
+            if r.get('overkill'):
+                res_label = "💀 ¡GOLPE CERTERO! Muerte instantánea"
+            elif r['resultado'] > 0:
+                res_label = f"→ {r['resultado']} de daño"
+            elif r['resultado'] < 0 and not r.get('distance'):
+                res_label = f"→ Ataque patético: {-r['resultado']} daño a sí mismo"
+            elif r['resultado'] < 0 and r.get('distance'):
+                res_label = "→ Disparo fallado"
+            else:
+                res_label = "→ Empate"
+            self.cw_attack_content.pack_start(
+                Gtk.Label(label=res_label, xalign=0, wrap=True),
                 False, False, 0)
         elif mgr.log_entries:
             last = mgr.log_entries[-1]
@@ -1084,6 +1147,10 @@ class GnGGladeGui(AbstractGui):
 
         self.cw_pjs_box.show_all()
         self.cw_pnjs_box.show_all()
+
+        # Update log (last 12 entries)
+        self.cw_log_buffer.set_text(
+            "\n".join(mgr.log_entries[-12:]))
 
 
 class Handler:
@@ -2864,6 +2931,9 @@ class Handler:
         result = mgr.resolve_attack()
         if not result:
             return
+
+        # Store for combat_window
+        gui.last_combat_result = result
 
         # Persist HP to DB
         con.apply_combat_hp(mgr)
