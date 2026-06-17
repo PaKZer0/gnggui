@@ -56,3 +56,43 @@ class CombatListTest(BaseConDatosGtkGui):
         # Fixture creates at least one character (can be PJ or PNJ)
         self.assertTrue(pj_found or pnj_found,
                         "Should have at least PJ or PNJ in combat list")
+
+    def test_finalizar_resets_to_checkboxes(self):
+        """After finalizing combat, the list must return to checkboxes."""
+        self.seleccionar_partida()
+        self.gui.load_combat_list()
+
+        # Select all characters and start combat
+        for row in self.gui.combat_list.get_children():
+            hbox = row.get_children()[0]
+            cb = hbox.get_children()[0]
+            cb.set_active(True)
+        refresh_gui()
+
+        self.gui.bt_iniciar_combate.clicked()
+        refresh_gui()
+
+        # Verify combat started: rows should now be Labels (turn order)
+        children = self.gui.combat_list.get_children()
+        self.assertGreater(len(children), 0, "Turn order should exist")
+        hbox = children[0].get_children()[0]
+        first_widget = hbox.get_children()[0]
+        self.assertIsInstance(first_widget, Gtk.Label,
+                              "Turn order rows should be Labels")
+
+        # Finalize — this should reset the UI back to checkboxes
+        self.gui.bt_finalizar_combate.clicked()
+        refresh_gui()
+
+        # Verify the list returns to checkboxes automatically
+        self.assertIsNone(self.gui.combat_manager,
+                          "Combat manager should be None after finalizar")
+        children = self.gui.combat_list.get_children()
+        for row in children:
+            hbox = row.get_children()[0]
+            cb = hbox.get_children()[0]
+            self.assertIsInstance(cb, Gtk.CheckButton,
+                                  "After finalizar, rows must be "
+                                  "CheckButtons not Labels")
+            self.assertTrue(hasattr(cb, 'pj_id'),
+                            "Checkbox must have pj_id")

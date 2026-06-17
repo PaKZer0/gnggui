@@ -22,6 +22,7 @@ class Combatant:
         self.is_pj = is_pj
 
         self.initiative_roll = 0
+        self.initiative_dice = 0
         self.skip_next_turn = False
         self.ballesta_cargada = True
         self.has_acted = False
@@ -71,11 +72,13 @@ class CombatManager:
                 continue
 
             agil_total = c.agilidad + c.agilidad_bonus
+            d = self.core.dado()
+            c.initiative_dice = d
             if magic:
                 c.initiative_roll = agil_total + c.magia + \
-                    c.magia_bonus + self.core.dado()
+                    c.magia_bonus + d
             else:
-                c.initiative_roll = agil_total + self.core.dado()
+                c.initiative_roll = agil_total + d
 
         self.turn_order = sorted(
             [c for c in self.combatants if c.initiative_roll > 0],
@@ -84,6 +87,15 @@ class CombatManager:
         self.current_turn_index = 0
         self.round = 1
         self.active = True
+        self.phase = CombatPhase.WAITING
+
+        # Log initiative results
+        for i, c in enumerate(self.turn_order):
+            self.log_entries.append(
+                f"Iniciativa: {i + 1}. {c.nombre} "
+                f"(Agil {c.agilidad + c.agilidad_bonus}"
+                f" + 🎲{c.initiative_dice}"
+                f" = {c.initiative_roll})")
 
     def get_current_combatant(self):
         if not self.turn_order or self.current_turn_index >= len(

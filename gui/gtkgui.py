@@ -847,10 +847,20 @@ class GnGGladeGui(AbstractGui):
             icon = "⚔️" if c.team == "aliados" else "👹"
             marker = " ◄" if i == mgr.current_turn_index else ""
             act = " ✓" if c.has_acted else ""
+            ini_info = f" (Inic {c.initiative_roll})" \
+                if c.initiative_dice else ""
             label = Gtk.Label(
                 label=f"{icon} {i + 1}. {c.nombre}  HP {c.hp}"
-                      f"{marker}{act}")
+                      f"{ini_info}{marker}{act}")
             hbox.pack_start(label, False, False, 0)
+
+            # Team switch button
+            switch_btn = Gtk.Button(label="⇄")
+            switch_btn.set_tooltip_text("Cambiar bando")
+            switch_btn.pid = c.player_id
+            switch_btn.connect(
+                "clicked", Handler.onCambiarBando)
+            hbox.pack_end(switch_btn, False, False, 0)
 
             row.add(hbox)
             self.combat_list.add(row)
@@ -1003,6 +1013,16 @@ class GnGGladeGui(AbstractGui):
 
         mgr = self.combat_manager
         if not mgr or not mgr.active:
+            # Clear everything
+            self.cw_lbl_ronda.set_label("")
+            for child in self.cw_init_list.get_children():
+                self.cw_init_list.remove(child)
+            for child in self.cw_attack_content.get_children():
+                self.cw_attack_content.remove(child)
+            for child in self.cw_pjs_box.get_children():
+                self.cw_pjs_box.remove(child)
+            for child in self.cw_pnjs_box.get_children():
+                self.cw_pnjs_box.remove(child)
             return
 
         self.cw_lbl_ronda.set_label(f"Ronda: {mgr.round}")
@@ -1016,9 +1036,11 @@ class GnGGladeGui(AbstractGui):
             icon = "⚔️" if c.team == "aliados" else "👹"
             marker = " ◄" if i == mgr.current_turn_index else ""
             act = " ✓" if c.has_acted else ""
+            ini_info = f" (Inic {c.initiative_roll})" \
+                if c.initiative_dice else ""
             lbl = Gtk.Label(
                 label=f"{icon} {i + 1}. {c.nombre}  <b>HP {c.hp}</b>"
-                      f"{marker}{act}",
+                      f"{ini_info}{marker}{act}",
                 use_markup=True, xalign=0)
             self.cw_init_list.pack_start(lbl, False, False, 0)
         self.cw_init_list.show_all()
@@ -2777,6 +2799,24 @@ class Handler:
         gui.lbl_turno_actual.set_label("")
         gui.lbl_combate_result.set_label("")
         gui.combat_log_buffer.set_text("")
+        gui.load_combat_list()
+        gui.refresh_combat_window()
+
+    def onCambiarBando(self, widget):
+        gui, con = get_utils()
+        mgr = gui.combat_manager
+        if not mgr or not mgr.active:
+            return
+
+        pid = widget.pid
+        combatant = mgr._get_combatant(pid)
+        if not combatant:
+            return
+
+        new_team = 'enemigos' if combatant.team == 'aliados' else 'aliados'
+        mgr.change_team(pid, new_team)
+        gui.refresh_combat_tab()
+        gui.refresh_combat_window()
 
     def onDeclararAtaque(self, *args):
         gui, con = get_utils()
@@ -2828,11 +2868,15 @@ class Handler:
         # Persist HP to DB
         con.apply_combat_hp(mgr)
 
-        gui.refresh_combat_tab()
         gui.lbl_combate_result.set_label(
             f"🎲 ATQ {result['attacker_val']} vs "
             f"DEF {result['defender_val']}\n"
             f"→ {result['log_msg']}")
+
+        # Advance to next combatant
+        mgr.next_turn()
+        gui.refresh_combat_tab()
+
         # Reset buttons for next turn
         gui.bt_declarar_ataque.set_sensitive(True)
         gui.bt_resolver_ataque.set_sensitive(False)

@@ -80,7 +80,29 @@ class CombatManagerTestCase(unittest.TestCase):
         self.assertIn('resultado', result)
         self.assertIn('dado1', result)
         self.assertIn('dado2', result)
-        self.assertEqual(len(self.mgr.log_entries), 1)
+        # 2 initiative entries + 1 attack = 3
+        self.assertEqual(len(self.mgr.log_entries), 3)
+
+    def test_resolve_attack_then_next_turn_advances(self):
+        """After resolving an attack and calling next_turn, the
+        current combatant must change."""
+        self._add_combatant(1, 'Gandalf', hp=15, agilidad=20)
+        self._add_combatant(2, 'Orco', hp=8, team='enemigos',
+                            combate=3, is_pj=False, agilidad=2)
+
+        self.mgr.roll_initiative()
+        c1 = self.mgr.get_current_combatant()
+        self.assertEqual(c1.nombre, 'Gandalf')
+
+        target = self.mgr.get_valid_targets(c1.player_id)[0]
+        self.mgr.declare_attack(c1.player_id, target.player_id)
+        self.mgr.resolve_attack()
+
+        # After resolving, advance to next turn
+        next_c = self.mgr.next_turn()
+        self.assertIsNotNone(next_c)
+        self.assertNotEqual(next_c.player_id, c1.player_id,
+                            "Turn should have advanced to next combatant")
 
     def test_attack_reduces_hp(self):
         self._add_combatant(1, 'Aragorn', hp=20, combate=8, agilidad=20)
